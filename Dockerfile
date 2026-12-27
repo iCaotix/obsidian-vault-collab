@@ -5,7 +5,7 @@
 #   docker build -t vault-collab .
 #
 # The tag and the digest give one exact Node release. Change the two together.
-FROM node:24.24.0-trixie-slim@sha256:dba4ec110a0d6a2f5c030319586a231e634325e344b80577e25f9cbf303aa6f7
+FROM node:24.24.0-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6
 
 # git does all the repo operations. openssh-client contains ssh, ssh-keygen (for
 # deploy keys) and ssh-keyscan (for host keys). tini removes the git and ssh
