@@ -1,4 +1,5 @@
 import { isInFolder, LIMITS, type SyncLimits, type VaultInfo } from '@vault-collab/shared';
+import { configFolder } from './config-folder.ts';
 import type { MountContext, Transfer } from './types.ts';
 
 export interface ContextOptions {
@@ -53,12 +54,10 @@ export function mountContexts(vault: VaultInfo, opts: ContextOptions): MountCont
   const inShare = (p: string) => shareFolders.some((f) => isInFolder(f, p));
   const ownState = (p: string) => p === `${opts.pluginDir}/data.json` || isInFolder(`${opts.pluginDir}/state`, p);
   const ignored = opts.ignored ?? (() => false);
-  const workspace = new Set([`${opts.configDir}/workspace.json`, `${opts.configDir}/workspace-mobile.json`]);
+  const { rules } = configFolder(opts.configDir);
   const service = (opts.limits ?? LIMITS).maxFileBytes;
   const own = Math.min(service, opts.deviceMaxFileBytes ?? Number.POSITIVE_INFINITY);
-  // The limit of the device does not apply to the config folder. Without its
-  // plugins and settings, the vault does not operate correctly.
-  const maxFileBytes = (p: string) => (isInFolder(opts.configDir, p) ? service : own);
+  const maxFileBytes = (p: string) => (rules(p).deviceLimit ? own : service);
 
   const deletions = (folder: string, shares: readonly string[]) => ({
     limit: opts.maxDeletions ?? Number.POSITIVE_INFINITY,
@@ -83,12 +82,9 @@ export function mountContexts(vault: VaultInfo, opts: ContextOptions): MountCont
     contexts.push({
       ...common(root.id),
       folder: '',
-      readOnly: false,
+      readOnly: root.mode === 'ro',
       exclude: (p) => inShare(p) || ownState(p) || isInFolder(TRASH, p) || hasGitSegment(p) || ignored(p),
-      localWins: (p) => workspace.has(p),
-      vaultWinsOnFirstSync: (p) => isInFolder(opts.configDir, p),
-      // Obsidian finds a changed settings file by its time.
-      keepsDate: (p) => !isInFolder(opts.configDir, p),
+      rules,
       live: (p) => opts.live?.(p) ?? false,
       liveBase: (p) => opts.liveBase?.(p) ?? null,
       renames: opts.renames.filter(([a, b]) => ownsRename(a, b)),
@@ -107,9 +103,7 @@ export function mountContexts(vault: VaultInfo, opts: ContextOptions): MountCont
       folder,
       readOnly: m.mode === 'ro',
       exclude: (p) => hasGitSegment(p) || ignored(p),
-      localWins: () => false,
-      vaultWinsOnFirstSync: () => false,
-      keepsDate: () => true,
+      rules: (p) => rules(folder + p),
       live: (p) => opts.live?.(folder + p) ?? false,
       liveBase: (p) => opts.liveBase?.(folder + p) ?? null,
       renames: opts.renames

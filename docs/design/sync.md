@@ -28,6 +28,8 @@ Automatic sync, **Save** and **Sync now** all run the same sync. It does a three
 | not there, no base | new | pull |
 | new, no base | new, R ≠ L | merge with an empty base |
 
+Other conditions change this result: the location of the file, a read-only share, a restored deletion, a `.gitignore`, and the text of a live note. `decide` in `sync/decide.ts` contains all of them, as one function without side effects. The engine only does the result.
+
 **Files that change during a pull.** The sync does a check after the download of a file, immediately before it writes over the file or deletes it. It compares the size and the time of the file with those of the scan (`mustBeUnchanged`). If the file changed, the sync writes nothing and the run starts again. Thus the typed text goes through the merge, as all other edits do. The same rule applies to a merge and to a conflict copy. If text is only in an open editor, Obsidian merges it when the file changes.
 
 **Files with an error.** The file system can reject one file: a file without read permission, a folder that the device cannot list, a full disk, or a name that the system does not accept (`What is this?.md` from macOS on Windows or Android). The file layer of the engine gives such errors their own type (`FileError` in `sync/files.ts`). The sync then skips this file, syncs all the others, and lists the path in a notice. An error of the service still stops the mount.
@@ -56,7 +58,16 @@ If the user closes the dialog, the deletions wait. **Review held deletions** ope
 
 A device that gets a deletion from the service moves the file to the trash of the system. If that is not possible, it moves the file to `.trash/` of the vault. A file whose content comes again at a different path only moved. It is removed and does not go to the trash. `.trash/` never syncs, because each device has its own trash.
 
-**Config folder.** `.obsidian/` syncs as all other folders, with themes, snippets, and the code and `data.json` of all the plugins. The only exceptions are `data.json` and `state/` of this plugin. Obsidian reads most settings and plugin code only when it starts. When a sync pulls a file in `.obsidian/`, the plugin offers to reload Obsidian. It asks only one time while the question is open. Later syncs do not wait, because the question can stay open for hours on a phone.
+**Config folder.** `.obsidian/` syncs with the notes, with themes, snippets, and the code and `data.json` of all the plugins. Only `data.json` and `state/` of this plugin do not sync. But its files have different rules. All of them are in `sync/config-folder.ts`:
+
+| | Notes and other files | Config folder | Workspace files |
+| --- | --- | --- | --- |
+| The two sides changed the file | merge or conflict copy | merge or conflict copy | the version of this device has priority |
+| A device joins with a different file | merge or conflict copy | the version of the vault | the version of this device has priority |
+| Time of a pulled file | its last change | the pull | the pull |
+| Limit of this device for large files | applies | does not apply | does not apply |
+
+ Obsidian reads most settings and plugin code only when it starts. When a sync pulls a file in `.obsidian/`, the plugin offers to reload Obsidian. It asks only one time while the question is open. Later syncs do not wait, because the question can stay open for hours on a phone.
 
 **First sync on a device.** There is no base. Thus all the files are new on the two sides. Files with equal hashes become the base, and different files go through the merge. This does not apply to the config folder. There, the version of the vault replaces the version of the device without a conflict copy, and a notice lists the files.
 

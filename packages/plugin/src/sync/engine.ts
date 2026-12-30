@@ -1,18 +1,17 @@
 import {
   type ChangeOp,
   caseCollisions,
-  classify,
   conflictPath,
   gitBlobSha,
   ignoreMatcher,
   isInFolder,
   isValidRelPath,
-  type SyncAction,
   type TreeFile,
 } from '@vault-collab/shared';
 import { ApiError } from '../api-error.ts';
 import { toBase64 } from '../base64.ts';
 import { BlobGroups } from './batch.ts';
+import { type Decision, decide } from './decide.ts';
 import { FileError, withFileErrors } from './files.ts';
 import { Incoming } from './incoming.ts';
 import { isGitignore, isTextPath, mergeText, type ParseYaml } from './merge.ts';
@@ -83,7 +82,7 @@ function emptyResult(): MountResult {
 
 /** The time for a pulled file. Without a value, it gets the time of the write. */
 const dateOf = (m: MountContext, path: string, rem: TreeFile): number | undefined =>
-  m.keepsDate(path) ? rem.mtime : undefined;
+  m.rules(path).keepsDate ? rem.mtime : undefined;
 
 /** The change with the time of the file on this device. The system can give a time with a fraction. */
 function withDate({ op, base }: PlannedPush): ChangeOp {
@@ -258,34 +257,19 @@ export class SyncEngine {
         // empty new note. If the sync and the live document send the note at the
         // same time, one gets a conflict, and the result is the same text.
         if (m.live(path) && (base || rem)) continue;
-        let baseSha = base?.sha ?? null;
-        // The live text that the service wrote after the last sync of this
-        // device is not an edit, on either side. Thus it must not have priority
-        // over a deletion:
-        // - This user renamed or deleted the note immediately after they typed
-        //   in it live. The remote side contains the live text.
-        // - A different user deleted the note after the live state ended. The
-        //   disk of this device contains the live text.
-        const liveBase = m.liveBase(path);
-        if (!loc && rem && rem.sha !== baseSha && liveBase === rem.sha) baseSha = rem.sha;
-        if (loc && !rem && loc.sha !== baseSha && liveBase === loc.sha) baseSha = loc.sha;
-        let action = classify(baseSha, loc?.sha ?? null, rem?.sha ?? null);
-        if (action === 'push-delete' && m.deletions.restore(path)) action = 'pull';
-        if (m.localWins(path) && loc && rem && (action === 'merge' || action === 'pull')) action = 'push-update';
-        // A device that joins the vault accepts the settings and plugins of the
-        // vault (docs/design/sync.md, First sync on a device). Without this
-        // rule, all the devices get a conflict copy of each file.
-        const replacing = firstSync && action === 'merge' && !base && m.vaultWinsOnFirstSync(path);
-        if (replacing) action = 'pull';
-        // As an untracked file in Git: a different user deleted it, and this device changed it.
-        if (action === 'push-create' && ignored.has(path)) {
-          delete st.files[path];
-          continue;
-        }
+        const facts = {
+          base: base?.sha ?? null,
+          local: loc?.sha ?? null,
+          remote: rem?.sha ?? null,
+          liveBase: m.liveBase(path),
+          firstSync,
+          restored: m.deletions.restore(path),
+          gitignored: ignored.has(path),
+        };
+        const action = decide(facts, m.rules(path), m.readOnly);
         try {
           await this.apply(m, st, result, pushes, path, action, base, loc, rem, arriving);
           if (action === 'delete-local' || action === 'drop-base') await this.removeEmptied(m, result, path, remote);
-          if (replacing && result.changedLocally.includes(m.folder + path)) result.replaced.push(m.folder + path);
         } catch (e) {
           if (e instanceof FileError) {
             fail(result, m.folder + path);
@@ -515,7 +499,7 @@ export class SyncEngine {
     result: MountResult,
     pushes: PlannedPush[],
     path: string,
-    action: SyncAction,
+    action: Decision,
     base: BaseEntry | null,
     loc: ScannedFile | null,
     rem: TreeFile | null,
@@ -530,13 +514,19 @@ export class SyncEngine {
         await this.keepBase(m, path, loc!.sha, () => this.fs.read(vaultPath));
         return;
       case 'drop-base':
+      case 'untrack':
         delete st.files[path];
         return;
-      case 'pull': {
+      case 'not-sent':
+        result.readOnlyChanges++;
+        return;
+      case 'pull':
+      case 'take-vault': {
         const content = await this.fetch(m, path, rem!);
         await this.replace(m, st, path, loc, rem!, content);
         result.pulled++;
         result.changedLocally.push(vaultPath);
+        if (action === 'take-vault') result.replaced.push(vaultPath);
         return;
       }
       case 'delete-local': {
@@ -552,10 +542,6 @@ export class SyncEngine {
       case 'push-create':
       case 'push-update':
       case 'push-delete': {
-        if (m.readOnly) {
-          result.readOnlyChanges++;
-          return;
-        }
         if (action === 'push-delete') {
           pushes.push({ op: { op: 'delete', path, sha: rem!.sha }, base: { [path]: null } });
           return;
@@ -575,6 +561,12 @@ export class SyncEngine {
       case 'merge':
         await this.merge(m, st, result, pushes, path, base, loc!, rem!);
         return;
+      case 'set-aside': {
+        const localBytes = await this.localBytes(m, vaultPath, loc!);
+        const remoteBytes = await this.fetch(m, path, rem!);
+        await this.setAside(m, st, result, path, loc!, rem!, localBytes, remoteBytes);
+        return;
+      }
     }
   }
 
@@ -612,12 +604,11 @@ export class SyncEngine {
     rem: TreeFile,
   ): Promise<void> {
     const vaultPath = m.folder + path;
-    // Null for a large file. It stays on the disk, and the sync never merges it.
-    const localBytes = isLarge(m, loc.size) ? null : await this.fs.read(vaultPath);
+    const localBytes = await this.localBytes(m, vaultPath, loc);
     const remoteBytes = await this.fetch(m, path, rem);
     const baseBytes = base ? await this.state.readBase(base.sha) : new Uint8Array();
 
-    if (!m.readOnly && isTextPath(path) && baseBytes && localBytes && remoteBytes) {
+    if (isTextPath(path) && baseBytes && localBytes && remoteBytes) {
       const merged = mergeText(path, baseBytes, localBytes, remoteBytes, this.parseYaml);
       if (merged) {
         await this.mustBeUnchanged(vaultPath, loc);
@@ -635,8 +626,32 @@ export class SyncEngine {
       }
     }
 
-    // Edits that overlap, binary files, read-only shares: the remote version
-    // stays at the path, and the local version becomes a conflict copy.
+    // Edits that overlap, and binary files.
+    const { copy, stat } = await this.setAside(m, st, result, path, loc, rem, localBytes, remoteBytes);
+    pushes.push({
+      op: { op: 'create', path: copy },
+      content: localBytes && loc.size <= m.limits.maxInlineBytes ? localBytes : { from: m.folder + copy, sha: loc.sha },
+      base: { [copy]: { sha: loc.sha, size: stat.size, mtime: stat.mtime } },
+    });
+  }
+
+  /** Null for a large file. It stays on the disk, and the sync never merges it. */
+  private async localBytes(m: MountContext, vaultPath: string, loc: ScannedFile): Promise<Uint8Array | null> {
+    return isLarge(m, loc.size) ? null : this.fs.read(vaultPath);
+  }
+
+  /** The remote version stays at the path, and the local version becomes a conflict copy. Sends nothing. */
+  private async setAside(
+    m: MountContext,
+    st: MountState,
+    result: MountResult,
+    path: string,
+    loc: ScannedFile,
+    rem: TreeFile,
+    localBytes: Uint8Array | null,
+    remoteBytes: Uint8Array | null,
+  ): Promise<{ copy: string; stat: LocalFile }> {
+    const vaultPath = m.folder + path;
     await this.mustBeUnchanged(vaultPath, loc);
     let copy = conflictPath(path, m.username, this.now());
     for (let i = 1; (await this.fs.exists(m.folder + copy)) || st.files[copy]; i++) {
@@ -664,12 +679,7 @@ export class SyncEngine {
     }
     result.conflicts.push(copyPath);
     result.changedLocally.push(vaultPath, copyPath);
-    if (m.readOnly) return;
-    pushes.push({
-      op: { op: 'create', path: copy },
-      content: localBytes && loc.size <= m.limits.maxInlineBytes ? localBytes : { from: copyPath, sha: loc.sha },
-      base: { [copy]: { sha: loc.sha, size: copyStat.size, mtime: copyStat.mtime } },
-    });
+    return { copy, stat: copyStat };
   }
 
   private incoming(m: MountContext): Incoming {

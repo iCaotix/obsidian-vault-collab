@@ -151,6 +151,7 @@ The tests start their services from one fixture, `test/service.ts`. Each `descri
     - `web-page.ts`: the HTML document of a web page, the removal of unsafe parts, and the list of web pages. It uses the DOM, and its tests run in jsdom. `web-page-css.ts` is the base CSS of a web page
     - `repos.ts`: the managed repo, its automatic saves, and the file types for Git LFS
     - `live/user.ts`: the colors of the live cursors
+    - `sync/config-folder.ts`: the rules for the config folder, and `sync/decide.ts`: the decision for each file
 - `sync/` and `live/` contain the engines, which do not use Obsidian. `test/layers.test.ts` makes sure of this, also for the files that they import. Thus `api-error.ts` and `base64.ts` are separate from the client in `api.ts`.
 
 **Tests of the plugin.** The engines and the client run against the service in the same process. The parts in `obsidian/` run with a replacement for Obsidian (`test/obsidian-stub.ts`) and get their core from `test/parts.ts`. Their dialogs are mocks that give the answer of the user. Thus a test can make sure that the plugin asks before it deletes, reverts or disconnects. The dialogs themselves have no automatic tests. The [end-to-end test](../obsidian-test.md) includes them.

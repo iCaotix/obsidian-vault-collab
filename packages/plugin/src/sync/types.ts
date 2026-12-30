@@ -1,4 +1,5 @@
 import type { CommitRequest, CommitResponse, SyncLimits, TreeResponse } from '@vault-collab/shared';
+import type { FileRules } from './config-folder.ts';
 
 // The sync engine uses only these interfaces for all external functions. Thus
 // it operates the same in Obsidian and in tests with the real service.
@@ -96,16 +97,8 @@ export interface MountContext {
    * mounts, these are Git metadata and the ignore list.
    */
   exclude: (vaultPath: string) => boolean;
-  /** Mount paths where the local version always has priority (workspace files). */
-  localWins: (mountPath: string) => boolean;
-  /**
-   * Mount paths where the version of the vault replaces a different local version,
-   * without a conflict copy. It is for the config folder, because a device that
-   * joins the vault accepts its settings and plugins.
-   */
-  vaultWinsOnFirstSync: (mountPath: string) => boolean;
-  /** Mount paths of files that get the time of their last change, and not the time of the pull. */
-  keepsDate: (mountPath: string) => boolean;
+  /** How the sync handles a file in this mount. */
+  rules: (mountPath: string) => FileRules;
   /**
    * Mount paths of notes that are live now. The service commits them. Thus the
    * sync does not change the file or the base (docs/design/live-editing.md,
@@ -126,9 +119,8 @@ export interface MountContext {
   /** The limits of the service. The sync uses them to divide pushes. */
   limits: SyncLimits;
   /**
-   * The limit of the service, or the limit of this device if it is lower. In the
-   * config folder of Obsidian, only the limit of the service applies, because all
-   * devices must have its settings and plugins. The sync skips larger files.
+   * The limit of the service, or the limit of this device if it is lower and
+   * applies to the file. The sync skips larger files.
    */
   maxFileBytes: (vaultPath: string) => number;
   /** The folder of this mount for its downloads. It never syncs, and has a slash at the end. */

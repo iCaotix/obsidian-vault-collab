@@ -4,6 +4,7 @@ import { historyAlerts, sizeAlerts } from '../alerts.ts';
 import { t } from '../i18n/index.ts';
 import { sharedFolders } from '../shares.ts';
 import { transferText } from '../status.ts';
+import { configFolder } from '../sync/config-folder.ts';
 import { mountContexts, renamesToKeep } from '../sync/contexts.ts';
 import type { SyncEngine } from '../sync/engine.ts';
 import type { MountResult, Transfer } from '../sync/types.ts';
@@ -168,8 +169,8 @@ export class Syncing {
       ok = errors.length === 0;
       await this.refreshUnsaved();
 
-      const configDir = `${core.app.vault.configDir}/`;
-      if (results.some((r) => r.changedLocally.some((p) => p.startsWith(configDir)))) this.offerReload();
+      const config = configFolder(core.app.vault.configDir);
+      if (results.some((r) => r.changedLocally.some(config.contains))) this.offerReload();
       return results.flatMap((r) => r.changedLocally);
     } catch (e) {
       this.notify(quiet, t('sync.failed', { error: message(e) }), 10_000);
