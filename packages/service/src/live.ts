@@ -36,8 +36,6 @@ export interface LiveBackend {
   onHeadChange(listener: (repoId: number) => void): void;
   /** Runs after each change that can remove access: shares, owners, accounts, sessions, mounts. */
   onAccessChange(listener: () => void): void;
-  /** A maximum of one fetch in each fetch interval. onHeadChange gets a new head. */
-  refresh(repoId: number): Promise<void>;
   /** If the file does not exist, the text is empty and the sha is null. */
   load(repoId: number, path: string): Promise<{ text: string; sha: string | null }>;
   /**
@@ -62,7 +60,7 @@ export interface LiveOptions {
   maxDebounceMs?: number;
   /** The delay before a new attempt, after a commit was not successful. */
   retryMs?: number;
-  /** The time between two fetches of each repo with an open document, for pushes from other Git clients. */
+  /** The time between two attempts to recover documents whose last recovery was not successful. */
   pollMs?: number;
   limits?: Partial<LiveLimits>;
 }
@@ -181,6 +179,11 @@ export class LiveServer {
   private readonly sockets = new Map<string, { userId: number; documents: Set<string> }>();
 
   /** `sockets` are the WebSockets with an open document. */
+  /** The repos of the open documents (watch.ts). */
+  repoIds(): Set<number> {
+    return new Set([...this.open.values()].map((d) => d.repoId));
+  }
+
   stats(): { documents: number; sockets: number } {
     return { documents: this.hocuspocus.getDocumentsCount(), sockets: this.sockets.size };
   }
@@ -314,16 +317,12 @@ export class LiveServer {
       },
     });
 
-    // docs/design/live-editing.md, Git moved meanwhile. The service also
-    // fetches repos with open documents at regular intervals. Thus a push from
-    // a different client also shows.
+    // docs/design/live-editing.md, Git moved meanwhile. This also shows a push
+    // from a different client, because RepoWatch looks for pushes (watch.ts).
     backend.onHeadChange((repoId) => void this.followGit(repoId));
     // docs/design/live-editing.md, Access over the WebSocket, step 4.
     backend.onAccessChange(() => this.recheck(db));
     this.poll = setInterval(() => {
-      for (const repoId of new Set([...this.open.values()].map((d) => d.repoId))) {
-        backend.refresh(repoId).catch(() => {});
-      }
       // The kept state of documents that are not open, after a recovery that was not successful.
       try {
         for (const id of this.store.kept()) {

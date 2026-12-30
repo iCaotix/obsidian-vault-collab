@@ -56,11 +56,6 @@ export function liveBackend(
 
     username: (userId) => userById(db, userId)?.username ?? null,
 
-    async refresh(repoId) {
-      const row = repos.row(repoId);
-      if (row) await repos.fresh(row);
-    },
-
     async load(repoId, path) {
       const row = repos.row(repoId);
       if (!row) throw notFound();

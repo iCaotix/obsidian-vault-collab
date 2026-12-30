@@ -5,7 +5,7 @@ import nodeAdapter from 'crossws/adapters/node';
 import type { Db } from './db.ts';
 import type { RepoManager, WorkMove } from './repos.ts';
 import { sessionActive, sessionUser } from './session.ts';
-import { mountsReaching } from './store/mounts.ts';
+import { mountsReaching, reposReachedBy } from './store/mounts.ts';
 
 // docs/design/working-copy.md, Events. Events contain no content, and the
 // device does a usual sync.
@@ -162,6 +162,12 @@ export class EventServer {
 
   private listeners(repoId: number): Listener[] {
     return mountsReaching(this.db, repoId);
+  }
+
+  /** The repos of all the connected users (watch.ts). */
+  repoIds(): Set<number> {
+    const users = new Set([...this.sockets.values()].flatMap((s) => (s.userId === null ? [] : [s.userId])));
+    return new Set([...users].flatMap((id) => reposReachedBy(this.db, id)));
   }
 
   private recheck(): void {

@@ -367,8 +367,7 @@ export class RepoManager {
     return this.mutex.run(String(row.id), async () => {
       const repo = await this.openOrFail(row);
       let head = await repo.head();
-      const last = this.lastFetch.get(row.id) ?? 0;
-      if (Date.now() - last >= this.config.fetchIntervalMs) {
+      if (this.fetchDue(row.id)) {
         try {
           head = await this.fetch(row, repo);
         } catch (e) {
@@ -810,6 +809,11 @@ export class RepoManager {
     const repo = new BareRepo(dir, row.branch, { kind: 'none' });
     repo.lfs = this.lfsOf(row);
     return repo;
+  }
+
+  /** `looked` is the time of an attempt that possibly had an error. */
+  fetchDue(id: number, looked = 0): boolean {
+    return Date.now() - Math.max(this.lastFetch.get(id) ?? 0, looked) >= this.config.fetchIntervalMs;
   }
 
   /** The last fetch or push after the start of the service. Null if there was none. */

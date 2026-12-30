@@ -226,7 +226,7 @@ After a change in `.env`, run `docker compose up -d`.
 | `VAULT_COLLAB_PUBLIC_HOST` | `localhost` | The host in noreply addresses and in the email address of the committer |
 | `VAULT_COLLAB_SERVER_NAME` | the public host | The name that peers use for this service, as in `jenny@jennys-server`. It contains lower-case letters, digits, dots and dashes. A domain is not necessary. You cannot change the name while the service has peers, because the service does not start with a new name (federation) |
 | `VAULT_COLLAB_PUBLIC_URL` | `https://` and the public host. `http://localhost:<PORT>` for `localhost` | The address at which peers connect to this service: scheme, host and port, without a path (federation) |
-| `VAULT_COLLAB_FETCH_INTERVAL_MS` | `60000` | The minimum time between fetches of one repo for reads. A save always fetches |
+| `VAULT_COLLAB_FETCH_INTERVAL_MS` | `60000` | The time between fetches of one repo while a device is connected, and the minimum time between fetches for reads. A save always fetches |
 | `VAULT_COLLAB_WORK_BACKUP_MS` | `300000` | The maximum time after a change before the service pushes the working copy to the host of the repo as its backup. `0` stops this |
 | `VAULT_COLLAB_AUTOSAVE_HOUR` | `3` | The hour of the automatic save at night, in the time zone of the service. It applies to repos with the setting for each night (the default). `off` stops it |
 | `VAULT_COLLAB_BACKUP_INTERVAL_MS` | `3600000` | The time between database snapshots for backups. `0` stops them |

@@ -9,7 +9,7 @@ import { b64, until, useService } from './service.ts';
 const s = useService({
   people: ['marcel', 'anna', 'bob', 'eve'],
   // The delay is longer than the default, to show the pause before a write into the working copy.
-  serve: { live: { debounceMs: 3000, maxDebounceMs: 20_000, retryMs: 500, pollMs: 300 } },
+  serve: { live: { debounceMs: 3000, maxDebounceMs: 20_000, retryMs: 500, pollMs: 300 }, watch: { pollMs: 300 } },
 });
 const wsUrl = () => s.url.replace(/^http/, 'ws');
 const mounts: Record<string, number> = {};

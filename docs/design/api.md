@@ -112,6 +112,8 @@ The plugin sends a maximum of 50 changes or 8 MiB of inline content in one reque
 
 ## Fetching
 
-The service fetches before tree reads, a maximum of one time in 60 seconds for each repo (`VAULT_COLLAB_FETCH_INTERVAL_MS`), and before each save. Thus a push from a different Git client shows at the next sync, as all other remote changes. The service does not fetch while no device asks. If the devices are idle and there is no open live note, the next request is their 5-minute sync. If **Sync now** runs before the end of the interval, the answer comes from the last fetch.
+The service fetches before tree reads, a maximum of one time in 60 seconds for each repo (`VAULT_COLLAB_FETCH_INTERVAL_MS`), and before each save. If **Sync now** runs before the end of the interval, the answer comes from the last fetch.
+
+**Pushes from other Git clients.** A push makes no request to the service. Thus the service looks for pushes, and not the devices. `RepoWatch` (`watch.ts`) fetches each repo in use one time in each fetch interval. A repo is in use while a user with access to it has an [event socket](working-copy.md#events), or while one of its live notes is open. If the branch moved, the devices get the usual event. While no device is connected, the service does not fetch. A host with an error also gets only one request in each interval.
 
 After each fetch, the service records the packed size from `git count-objects -v`. The blob check ([Access rules](security.md), step 5) uses the subtree that the tree read listed at the same head. Thus the blob reads of a sync list the tree one time for each head, and not one time for each file.

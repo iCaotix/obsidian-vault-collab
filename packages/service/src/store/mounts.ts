@@ -70,6 +70,23 @@ export const renameMount = (db: Db, id: number, name: string): void =>
 
 export const deleteMount = (db: Db, id: number): void => void db.run('DELETE FROM mounts WHERE id = ?', id);
 
+/** The repos in the vaults of a user, through a root mount or a share. The opposite of mountsReaching. */
+export const reposReachedBy = (db: Db, userId: number): number[] =>
+  db
+    .all<{ id: number }>(
+      `SELECT m.repo_id AS id
+         FROM mounts m JOIN vaults v ON v.id = m.vault_id
+         JOIN repo_owners o ON o.repo_id = m.repo_id AND o.user_id = v.user_id
+        WHERE m.kind = 'root' AND v.user_id = ?
+       UNION
+       SELECT s.repo_id
+         FROM mounts m JOIN vaults v ON v.id = m.vault_id JOIN shares s ON s.id = m.share_id
+        WHERE m.kind = 'share' AND v.user_id = ? AND s.recipient_id = v.user_id AND s.state IN ('active', 'broken')`,
+      userId,
+      userId,
+    )
+    .map((r) => r.id);
+
 /**
  * The mounts that have access to a repo: the root mounts of its owners, and the
  * mounts of its accepted shares with the shared folder as `prefix`.

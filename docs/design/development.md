@@ -118,6 +118,7 @@ WARNING: Never set `VAULT_COLLAB_ALLOW_LOCAL_REMOTES` in production. With it, al
     - The icons come from `lucide-preact`, each from its own module through `icons.ts`. The index of the package exports all its icons. With the index, esbuild parses them at each start and uses most of the memory of the container.
 - `admin-page.ts` bundles the page with esbuild into one script when the service starts. Thus there is no build step. If the page does not compile, the service stops. The service gives out the page, the style and the script, and never the source files. After the bundle is made, the code stops esbuild. If not, `buildSync` keeps a worker thread and the esbuild process, which use much memory while the service runs.
 - `viewer-page.ts` bundles the script of the viewer of web pages (`viewer/main.ts`) in the same way, and puts it into the page. The CSP permits only this script, by its hash. `viewer/` has its own `tsconfig.json`.
+- `watch.ts` looks for pushes from other Git clients, for the repos that the live server and the event server name.
 - **Write access.** The functions of `RepoManager` that change a repo accept only a `WritableRepo`. `Mounts.writable` makes one after its check, and `grantWrite` makes one for the settings of the owners and for the service. Thus a new route without a check does not compile.
 - `git/` contains the Git work, and `federation/` contains the requests between services. The live server is in `live.ts`, and the event server is in `events.ts`.
 

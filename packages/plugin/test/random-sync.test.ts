@@ -222,7 +222,7 @@ async function run(seed: number): Promise<void> {
   const s = await startService({
     people: ['alice', 'bob'],
     config: { rateLimits: { loginsPerMinute: 1000, commitsPerMinute: 1e6, readsPerMinute: 1e6 } },
-    serve: { live: { debounceMs: 300, maxDebounceMs: 1000, retryMs: 100, pollMs: 1000 } },
+    serve: { live: { debounceMs: 300, maxDebounceMs: 1000, retryMs: 100, pollMs: 1000 }, watch: { pollMs: 1000 } },
   });
   const { remote, repo, vault, mount } = await s.vaultWithRepo('alice', 'Notes');
   await s.ok('alice', 'POST', `/mounts/${mount}/changes`, {

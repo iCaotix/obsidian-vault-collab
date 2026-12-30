@@ -20,6 +20,7 @@ import { type EventOptions, EventServer } from '../src/events.ts';
 import { git } from '../src/git/exec.ts';
 import { type LiveOptions, LiveServer } from '../src/live.ts';
 import { routeUpgrades, type UpgradeHandler } from '../src/upgrades.ts';
+import { RepoWatch, type WatchOptions } from '../src/watch.ts';
 
 // One service in this process, with its own folder, database and users. Thus a
 // test does not depend on a different block or test.
@@ -77,7 +78,7 @@ export interface ServiceOptions {
    * are on /live and the events are on /events. The URL of the service is then its
    * public URL, because this is necessary for peers.
    */
-  serve?: { live?: LiveOptions; events?: EventOptions };
+  serve?: { live?: LiveOptions; events?: EventOptions; watch?: WatchOptions };
 }
 
 export interface Service {
@@ -166,6 +167,7 @@ export async function startService(options: ServiceOptions = {}): Promise<Servic
 
   let live: LiveServer | undefined;
   let events: EventServer | undefined;
+  let watch: RepoWatch | undefined;
   if (server) {
     const routes: Record<string, UpgradeHandler> = {};
     if (options.serve?.live) {
@@ -177,6 +179,11 @@ export async function startService(options: ServiceOptions = {}): Promise<Servic
       routes[EVENTS_PATH] = events.upgrade;
     }
     routeUpgrades(server, routes);
+    watch = new RepoWatch(
+      parts.repos,
+      [live, events].filter((u) => u !== undefined),
+      options.serve?.watch,
+    );
   }
 
   const tokens: Record<string, string> = {};
@@ -248,6 +255,7 @@ export async function startService(options: ServiceOptions = {}): Promise<Servic
   }
 
   async function close() {
+    watch?.close();
     await live?.close();
     events?.close();
     if (server) {

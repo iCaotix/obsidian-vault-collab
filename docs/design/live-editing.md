@@ -42,7 +42,7 @@ With live co-editing, two or more people can type in one note at the same time a
     - Then the service writes again, a maximum of five times in sequence. Editors see that change live.
     - If the file was deleted in Git at the same time, the service makes it again with the text of the document. An edit has priority over a deletion, as in Sync now.
     - The same can occur without a conflict. The working copy changes, and the blob of the file is then different from the base of an open document. The cause can be a change from a device, a save or a change of the branch.
-    - The service examines repos with open documents at intervals of 15 seconds, and fetches them a maximum of one time in each fetch interval. Thus a push from a different Git client also shows.
+    - A push from a different Git client also shows, because the service fetches the repos in use ([Fetching](api.md#fetching)).
 - **Renamed or deleted in Git:** the service sends a stateless `{"event": "gone"}` to the editors of the document and closes it. The plugin tells its user. If a document has live edits that are not committed, it stays open, and its next commit makes the file again. An edit has priority over a deletion.
 - **Crash safety:** until a document is committed, its Yjs state is in SQLite (`live_state`, `live_updates`). This is a snapshot from its load and after each commit, and each update after that when it comes. The updates of the service from Git are included. Thus a crash causes no loss of data that the service received.
     - The Database extension of Hocuspocus stores only at the same time as the commit. Its SQLite extension must have the native `better-sqlite3`. Thus the service writes the rows directly with `node:sqlite`.

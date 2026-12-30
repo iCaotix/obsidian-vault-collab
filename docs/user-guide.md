@@ -247,15 +247,13 @@ Things to know:
 You can commit to the repo from a different client: the command line, a Git app, or the web
 page of the host. The service finds the commit and sends it to all the devices.
 
-**When.** The service looks for new commits when a device syncs, but a maximum of one time
-each minute for each repo. After it finds a commit, all the connected devices get the commit
-in some seconds. The table shows how long this takes:
+**When.** The service looks for new commits a maximum of one time each minute for each repo.
+After it finds a commit, all the connected devices get the commit in some seconds. The table
+shows how long this takes:
 
 | Condition | The commit comes after |
 | --- | --- |
-| A user has a live note of that repo open | approximately one minute |
-| A user with access to the repo works in it | approximately one minute, with their next sync |
-| Obsidian is open on a device, and no user works in it | a maximum of 5 minutes, when a device syncs automatically |
+| Obsidian is open on a device of a user with access to the repo | approximately one minute |
 | No device is open | the time when a device opens |
 
 **To get it sooner,** run **Sync now**. If the service looked for commits less than one minute

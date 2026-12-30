@@ -9,6 +9,7 @@ import { EventServer } from './events.ts';
 import { retrySessionEnds } from './federation/sessions.ts';
 import { LiveServer } from './live.ts';
 import { routeUpgrades, UPGRADE_LIMIT_PER_ADDRESS } from './upgrades.ts';
+import { RepoWatch } from './watch.ts';
 
 // Each promise has its own catch. If one is missing, the service continues for
 // all the users. An exception without a catch ends the process, because its
@@ -73,6 +74,7 @@ const live = new LiveServer(db, liveBackend);
 await live.recover();
 const events = new EventServer(db, repos, liveBackend.onAccessChange);
 servers = { live, events };
+const watch = new RepoWatch(repos, [live, events]);
 routeUpgrades(
   server,
   { [LIVE_PATH]: live.upgrade, [EVENTS_PATH]: events.upgrade },
@@ -85,6 +87,7 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, () => {
     console.log(`${signal}: the service stops`);
     setTimeout(() => process.exit(1), 10_000).unref();
+    watch.close();
     // Open live documents go into the working copy first. Then each working
     // copy that changed after its last backup goes to its host.
     void live
