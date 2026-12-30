@@ -42,7 +42,7 @@ it goes to your own Obsidian.
 | 9a | Bob | Use **Show conflicts**, select a version for each change, and click **Done** | The note contains the selected text and opens in the position of the view. The copy goes away, after the next sync in the two vaults |
 | 10 | Bob | Rename the folder `Trip` | The mount gets the new name. Nothing changes in the repo of Alice |
 | 11 | Alice | Rename `Projects/Trip` | The plugin rejects this and shows a notice: stop the share first |
-| 12 | Alice | **Manage shares** opens the settings. Under *Shared by you*, set Bob to *Read only*. Then Bob edits and syncs | The notice of Bob shows that changes in read-only folders are not uploaded |
+| 12 | Alice | **Manage shares** opens the settings. Under *Shared by you*, set Bob to *Read only*. Then Bob deletes a note and syncs | The editor of Bob accepts no input, also with **Live editing** off. His notice shows that changes in read-only folders are not uploaded |
 | 13 | Alice | Right-click `Projects/Trip` and use **Stop sharing…**. Then Bob syncs | The shared folder of Bob goes away. If it had edits that were not synced, it stays as `… (unshared)` |
 
 ## History

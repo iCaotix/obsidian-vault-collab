@@ -153,7 +153,12 @@ export class Core {
     return true;
   }
 
-  mountOf(path: string): { id: number; mountPath: string } | null {
+  /** True for a note that this user can only read. False before the first /me answer. */
+  readOnly(path: string): boolean {
+    return this.mountOf(path)?.readOnly ?? false;
+  }
+
+  mountOf(path: string): { id: number; mountPath: string; readOnly: boolean } | null {
     const vault = this.currentVault();
     if (!vault) return null;
     const contexts = mountContexts(vault, {
@@ -164,6 +169,7 @@ export class Core {
       ignored: (p) => this.ignored(p),
     });
     const mount = contexts.find((m) => path.startsWith(m.folder) && !m.exclude(path));
-    return mount ? { id: mount.id, mountPath: path.slice(mount.folder.length) } : null;
+    if (!mount) return null;
+    return { id: mount.id, mountPath: path.slice(mount.folder.length), readOnly: mount.readOnly };
   }
 }

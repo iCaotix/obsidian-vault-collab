@@ -19,7 +19,7 @@ With live co-editing, two or more people can type in one note at the same time a
 
 1. The plugin authenticates each connection with its session token, in the first message of Hocuspocus, never in the URL.
 2. The service compares each document that a connection opens with the ids that `POST /mounts/{id}/live` gave to that user. It applies the access rules of the mount for that id again. It rejects all other documents. The client gets `unauthenticated` or `forbidden` for a rejected document.
-3. A read-only share opens the document as a read-only connection, and the service discards its updates. The plugin also makes the editor not editable.
+3. A read-only share opens the document as a read-only connection, and the service discards its updates. The plugin also makes the editor not editable. This comes from the access to the mount (`live/read-only.ts`). Thus it also applies while the note is not live.
 4. These changes apply to open connections immediately: a stopped share, a share that becomes read-only, a removed owner, a disabled account and an ended session. The service closes the connections or makes them read-only. After each API request that changes data, the service does steps 1 to 3 again for each open connection. It does not do this after commits and live ids.
     - A connection without access gets a stateless `{"event": "revoked"}` and is closed.
     - If the mode of a share changed, the connection gets `{"event": "mode", "mode": "ro"}` (or `"rw"`). It becomes read-only, or editable again.

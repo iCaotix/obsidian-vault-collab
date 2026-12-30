@@ -5,6 +5,7 @@ import { t } from '../i18n/index.ts';
 import { liveEditor } from '../live/editor.ts';
 import { type EndReason, LiveManager, type LiveNote } from '../live/manager.ts';
 import { LiveManagers } from '../live/managers.ts';
+import { readOnlyEditor } from '../live/read-only.ts';
 import { liveRefused, liveUser } from '../live/user.ts';
 import { liveStatusText } from '../status.ts';
 import type { AdapterState } from './adapters.ts';
@@ -53,10 +54,16 @@ export class LiveNotes {
   }
 
   editorExtension() {
-    return liveEditor({
-      // obsidian.d.ts and this file use the types of @codemirror/state in two forms, CJS and ESM.
-      fileOf: (state: EditorState) =>
-        (state.field(editorInfoField as never, false) as MarkdownFileInfo | undefined)?.file?.path ?? null,
+    // obsidian.d.ts and this file use the types of @codemirror/state in two forms, CJS and ESM.
+    const fileOf = (state: EditorState) =>
+      (state.field(editorInfoField as never, false) as MarkdownFileInfo | undefined)?.file?.path ?? null;
+    const lock = readOnlyEditor({
+      fileOf,
+      readOnly: (path) => this.core.readOnly(path),
+      onChange: (listener) => this.core.onMe(listener),
+    });
+    const live = liveEditor({
+      fileOf,
       acquire: (path) => this.acquire(path),
       release: (note) => {
         this.managers.release(note);
@@ -71,6 +78,7 @@ export class LiveNotes {
         return () => this.renameListeners.delete(listener);
       },
     });
+    return [lock, live];
   }
 
   find(path: string): LiveNote | null {

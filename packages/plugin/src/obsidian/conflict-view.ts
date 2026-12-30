@@ -189,7 +189,7 @@ export class ConflictView extends ItemView {
     const base = {
       copy,
       originalPath,
-      readOnly: this.core.currentVault()?.mounts.find((m) => m.id === mount?.id)?.mode === 'ro',
+      readOnly: mount?.readOnly ?? false,
     };
     if (!(original instanceof TFile)) {
       return { ...base, original: null, text: null, parts: [WHOLE], stamp: stampOf(copy) };

@@ -53,7 +53,7 @@ const othersOutOfHistory = EditorState.transactionExtender.of((tr) =>
  * priority over EditorView.editable. The first value of each facet applies. Thus
  * these values must be first.
  */
-const readOnly: Extension = [
+export const notEditable: Extension = [
   EditorState.readOnly.of(true),
   Prec.highest([EditorView.editable.of(false), EditorView.contentAttributes.of({ contenteditable: 'false' })]),
 ];
@@ -72,7 +72,7 @@ function liveExtensions(host: LiveEditorHost, note: LiveNote): Extension {
     // Mod-z and Mod-Shift-z undo only the live edits of this user, before the history of Obsidian gets the keys.
     Prec.highest(keymap.of(yUndoManagerKeymap)),
     othersOutOfHistory,
-    note.mode === 'ro' ? readOnly : [],
+    note.mode === 'ro' ? notEditable : [],
   ];
 }
 

@@ -100,11 +100,21 @@ describe('Core', () => {
     const { c } = core(async () => me([notes]));
     expect(c.mountOf('Notes/a.md')).toBeNull();
     await c.refreshMe();
-    expect(c.mountOf('Notes/a.md')).toEqual({ id: 1, mountPath: 'Notes/a.md' });
-    expect(c.mountOf('Trip/Packing.md')).toEqual({ id: 2, mountPath: 'Packing.md' });
+    expect(c.mountOf('Notes/a.md')).toEqual({ id: 1, mountPath: 'Notes/a.md', readOnly: false });
+    expect(c.mountOf('Trip/Packing.md')).toEqual({ id: 2, mountPath: 'Packing.md', readOnly: false });
     expect(c.mountOf('.obsidian/plugins/vault-collab/data.json')).toBeNull();
     c.settings.ignore = '*.cache';
     expect(c.mountOf('Notes/x.cache')).toBeNull();
     expect(c.ignored('Notes/x.cache')).toBe(true);
+  });
+
+  it('knows which notes this user can only read, from the access to their mount', async () => {
+    const books = mount({ id: 3, kind: 'share', name: 'Books', mode: 'ro' });
+    const { c } = core(async () => me([{ ...notes, mounts: [...notes.mounts, books] }]));
+    expect(c.readOnly('Books/b.md')).toBe(false);
+    await c.refreshMe();
+    expect(['Books/b.md', 'Trip/Packing.md', 'Notes/a.md'].map((p) => c.readOnly(p))).toEqual([true, false, false]);
+    c.settings.ignore = 'Drafts/';
+    expect(c.readOnly('Books/Drafts/a.md')).toBe(false);
   });
 });

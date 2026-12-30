@@ -53,8 +53,8 @@ describe('the rename of a shared folder', () => {
     });
     const renaming = shares.renamed(folder('Holiday'), 'Trip');
     // There is no answer from the service at this time.
-    expect(core.mountOf('Holiday/Packing.md')).toEqual({ id: 2, mountPath: 'Packing.md' });
-    expect(core.mountOf('Trip/Packing.md')).toEqual({ id: 1, mountPath: 'Trip/Packing.md' });
+    expect(core.mountOf('Holiday/Packing.md')).toEqual({ id: 2, mountPath: 'Packing.md', readOnly: false });
+    expect(core.mountOf('Trip/Packing.md')).toEqual({ id: 1, mountPath: 'Trip/Packing.md', readOnly: false });
     answer();
     await renaming;
     expect(asked).toEqual([[2, 'Holiday']]);
@@ -65,7 +65,7 @@ describe('the rename of a shared folder', () => {
       throw new Error('name taken');
     });
     await shares.renamed(folder('Holiday'), 'Trip');
-    expect(core.mountOf('Trip/Packing.md')).toEqual({ id: 2, mountPath: 'Packing.md' });
+    expect(core.mountOf('Trip/Packing.md')).toEqual({ id: 2, mountPath: 'Packing.md', readOnly: false });
     expect(renamedBack).toEqual([['Holiday', 'Trip']]);
   });
 });
