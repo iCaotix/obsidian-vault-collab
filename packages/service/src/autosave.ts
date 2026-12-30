@@ -1,5 +1,5 @@
 import type { Db } from './db.ts';
-import type { RepoManager } from './repos.ts';
+import { grantWrite, type RepoManager } from './repos.ts';
 import { idleRepos, nightlyRepoIds, verifiedRepoIds } from './store/repos.ts';
 
 // Automatic saves (docs/design/working-copy.md, Saved automatically). main.ts
@@ -27,7 +27,7 @@ export class Autosave {
       const row = this.repos.row(id);
       if (!row) continue;
       await this.repos
-        .save(row, () => true, null)
+        .save(grantWrite(row), () => true, null)
         .then((r) => console.log(`repo ${id}: saved ${r.saved} files automatically`))
         .catch((e: unknown) => {
           this.failed(id, now);

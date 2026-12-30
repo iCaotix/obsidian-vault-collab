@@ -115,8 +115,7 @@ export function mountRoutes(deps: Deps) {
 
   r.post('/mounts/:id/save', commitBody, async (c) => {
     const user = c.get('user');
-    const r = mounts.resolve(param(c, 'id'), user.id);
-    mounts.requireWritable(r);
+    const r = mounts.writable(mounts.resolve(param(c, 'id'), user.id));
     mounts.requireActiveShare(r);
     const b = await optionalBody(c, S.SaveBody);
     const paths = b.paths && (await mounts.withRenames(r, b.paths));
@@ -167,8 +166,7 @@ export function mountRoutes(deps: Deps) {
 
   // All the users who can save the files can also revert them.
   r.post('/mounts/:id/revert', commitBody, async (c) => {
-    const r = mounts.resolve(param(c, 'id'), c.get('user').id);
-    mounts.requireWritable(r);
+    const r = mounts.writable(mounts.resolve(param(c, 'id'), c.get('user').id));
     mounts.requireActiveShare(r);
     const b = await body(c, S.RevertBody);
     const result = await repos.revert(r.repo, mounts.inMount(r, await mounts.withRenames(r, b.paths)));
@@ -203,14 +201,14 @@ export function mountRoutes(deps: Deps) {
 
   r.post('/mounts/:id/restore', commitBody, async (c) => {
     const user = c.get('user');
-    const r = mounts.resolve(param(c, 'id'), user.id);
+    const r = mounts.writable(mounts.resolve(param(c, 'id'), user.id));
     const { files } = await body(c, S.RestoreBody);
     return c.json((await restoreFiles({ repos, mounts }, r, files, user.id)) satisfies RestoreResponse);
   });
 
   r.post('/mounts/:id/undo', commitBody, async (c) => {
     const user = c.get('user');
-    const r = mounts.resolve(param(c, 'id'), user.id);
+    const r = mounts.writable(mounts.resolve(param(c, 'id'), user.id));
     const { commit } = await body(c, S.UndoBody);
     return c.json((await undoCommit({ repos, mounts }, r, commit, user.id)) satisfies RestoreResponse);
   });
@@ -275,8 +273,7 @@ export function mountRoutes(deps: Deps) {
   // docs/design/large-files.md.
   r.post('/mounts/:id/blobs/:sha', async (c) => {
     const user = c.get('user');
-    const resolved = mounts.resolve(param(c, 'id'), user.id);
-    mounts.requireWritable(resolved);
+    const resolved = mounts.writable(mounts.resolve(param(c, 'id'), user.id));
     const sha = c.req.param('sha');
     if (!S.BLOB_SHA.test(sha)) throw badRequest('the sha is not a Git blob sha');
     const { size, offset } = query(c, S.UploadPiece);
@@ -294,8 +291,7 @@ export function mountRoutes(deps: Deps) {
   // docs/design/working-copy.md, Syncing against it.
   r.post('/mounts/:id/changes', commitBody, async (c) => {
     const user = c.get('user');
-    const resolved = mounts.resolve(param(c, 'id'), user.id);
-    mounts.requireWritable(resolved);
+    const resolved = mounts.writable(mounts.resolve(param(c, 'id'), user.id));
     const b = await body(c, S.CommitBody);
     return c.json(await applyChanges({ repos, mounts, uploads, config }, resolved, b.changes, user.id));
   });

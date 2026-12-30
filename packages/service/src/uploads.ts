@@ -8,7 +8,7 @@ import { badRequest, conflict, HttpError } from './errors.ts';
 import { KeyedMutex } from './git/commit.ts';
 import type { StoredBlob } from './git/repo.ts';
 import { mib } from './http/context.ts';
-import type { RepoManager } from './repos.ts';
+import type { RepoManager, WritableRepo } from './repos.ts';
 import type { RepoRow } from './store/rows.ts';
 
 // Files that a device uploads as raw bytes and in pieces
@@ -83,7 +83,7 @@ export class Uploads {
    * recipient can find the contents of the repo outside their folder.
    */
   async receivePiece(
-    row: RepoRow,
+    row: WritableRepo,
     userId: number,
     { sha, size, offset, body }: Piece,
     maxBytes: number,

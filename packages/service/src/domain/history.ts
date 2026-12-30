@@ -16,7 +16,7 @@ import { POINTER_MAX_BYTES, parsePointer } from '../git/lfs.ts';
 import type { BareRepo, TreeEntry } from '../git/repo.ts';
 import { mergeBlobs } from '../git/work.ts';
 import type { RepoManager } from '../repos.ts';
-import type { Mounts, ResolvedMount } from './mounts.ts';
+import type { Mounts, ResolvedMount, WritableMount } from './mounts.ts';
 
 // The file history, restore and undo, for owners (docs/design/history.md). A
 // restore and an undo change only the working copy, as a device does.
@@ -338,7 +338,7 @@ async function result(p: HistoryParts, r: ResolvedMount, head: string | null, pl
 /** Each file gets its content from an old commit, as an unsaved change by `userId`. */
 export async function restoreFiles(
   p: HistoryParts,
-  r: ResolvedMount,
+  r: WritableMount,
   files: readonly RestoreFile[],
   userId: number,
 ): Promise<RestoreResponse> {
@@ -373,7 +373,7 @@ export async function restoreFiles(
  */
 export async function undoCommit(
   p: HistoryParts,
-  r: ResolvedMount,
+  r: WritableMount,
   commit: string,
   userId: number,
 ): Promise<RestoreResponse> {

@@ -49,6 +49,21 @@ const SAVE_NOTE = 'the last save was not successful';
 
 const PROBE_REF = 'refs/vault-collab/probe';
 
+declare const writable: unique symbol;
+/**
+ * A repo after a check of the write access. The functions that change a repo or
+ * its working copy accept only this type. Thus the code does not compile if a
+ * new function has no check.
+ */
+export type WritableRepo = RepoRow & { readonly [writable]: true };
+
+/**
+ * Use this only immediately after the check: `Mounts.writable` for the mount of a
+ * user, the settings that the owners change, and the service for changes that it
+ * accepted before (an automatic save, a live note).
+ */
+export const grantWrite = (row: RepoRow): WritableRepo => row as WritableRepo;
+
 /** `live` is for a live note. */
 export interface WorkMove {
   repoId: number;
@@ -392,7 +407,7 @@ export class RepoManager {
    * ConflictError when an expected sha is not correct.
    */
   async stage(
-    row: RepoRow,
+    row: WritableRepo,
     changes: readonly CheckedChange[],
     by: number | ReadonlyMap<number, number>,
     opts: { live?: boolean } = {},
@@ -408,7 +423,7 @@ export class RepoManager {
    * lock and gets the commit of the working copy.
    */
   async restage(
-    row: RepoRow,
+    row: WritableRepo,
     by: number,
     plan: (repo: BareRepo, work: string) => Promise<readonly CheckedChange[]>,
   ): Promise<string | null> {
@@ -422,7 +437,7 @@ export class RepoManager {
 
   /** The caller has the lock of the repo. */
   private async stageLocked(
-    row: RepoRow,
+    row: WritableRepo,
     repo: BareRepo,
     changes: readonly CheckedChange[],
     by: number | ReadonlyMap<number, number>,
@@ -522,7 +537,7 @@ export class RepoManager {
    * The new .gitattributes and the files that move into LFS or out of it are one
    * unsaved change by `userId`.
    */
-  async setLfsTypes(row: RepoRow, types: readonly string[] | null, userId: number): Promise<void> {
+  async setLfsTypes(row: WritableRepo, types: readonly string[] | null, userId: number): Promise<void> {
     await this.mutex.run(String(row.id), async () => {
       const repo = await this.openOrFail(row);
       const work = await this.work(row, repo, await repo.head());
@@ -591,7 +606,7 @@ export class RepoManager {
    * If `message` contains text, it replaces the default message of the commit.
    */
   async save(
-    row: RepoRow,
+    row: WritableRepo,
     select: (path: string) => boolean,
     saver: { username: string; author_name: string; author_email: string } | null,
     message?: string,
@@ -670,7 +685,10 @@ export class RepoManager {
    * The service does not keep the reverted versions. Open live notes follow, as
    * for all changes of the working copy.
    */
-  async revert(row: RepoRow, select: (path: string) => boolean): Promise<{ head: string | null; reverted: number }> {
+  async revert(
+    row: WritableRepo,
+    select: (path: string) => boolean,
+  ): Promise<{ head: string | null; reverted: number }> {
     return this.mutex.run(String(row.id), async () => {
       const repo = await this.openOrFail(row);
       let work = await this.work(row, repo, await repo.head());
@@ -736,7 +754,7 @@ export class RepoManager {
     });
   }
 
-  async storeFile(row: RepoRow, file: string): Promise<string> {
+  async storeFile(row: WritableRepo, file: string): Promise<string> {
     return this.mutex.run(String(row.id), async () => (await this.openOrFail(row)).writeBlobFrom(file));
   }
 

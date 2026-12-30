@@ -6,7 +6,7 @@ import { offerWithPeer } from '../store/offers.ts';
 import { addOwner } from '../store/owners.ts';
 import type { RepoRow, VaultRow } from '../store/rows.ts';
 import { shareWithSharer } from '../store/shares.ts';
-import type { Mounts } from './mounts.ts';
+import { type Mounts, mountMode } from './mounts.ts';
 
 export function mountsOf(db: Db, repos: RepoManager, vaultId: number): MountInfo[] {
   return mountsInVault(db, vaultId).map((m): MountInfo => {
@@ -33,7 +33,7 @@ export function mountsOf(db: Db, repos: RepoManager, vaultId: number): MountInfo
         id: m.id,
         kind: 'root',
         name: null,
-        mode: 'rw',
+        mode: mountMode(null),
         shared_by: null,
         repo_id: m.repo_id,
         share_id: null,
@@ -45,7 +45,7 @@ export function mountsOf(db: Db, repos: RepoManager, vaultId: number): MountInfo
       id: m.id,
       kind: 'share',
       name: m.name,
-      mode: s.mode,
+      mode: mountMode(s),
       shared_by: s.shared_by,
       repo_id: null,
       share_id: s.id,

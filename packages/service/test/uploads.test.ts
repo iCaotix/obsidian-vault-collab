@@ -10,8 +10,7 @@ import {
   type VaultInfo,
 } from '@vault-collab/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { RepoManager } from '../src/repos.ts';
-import type { RepoRow } from '../src/store/rows.ts';
+import type { RepoManager, WritableRepo } from '../src/repos.ts';
 import { UPLOAD_TTL_MS, Uploads } from '../src/uploads.ts';
 import { b64, gitSha, sendPiece, useService } from './service.ts';
 
@@ -331,7 +330,7 @@ describe('Uploads', () => {
     const repos = { storeFile: async () => sha } as unknown as RepoManager;
     const dir = join(tmpdir(), `vault-collab-pieces-${process.pid}`);
     const uploads = new Uploads(dir, repos, () => t);
-    const row = { id: 1 } as RepoRow;
+    const row = { id: 1 } as WritableRepo;
     const put = (offset: number, bytes: number) =>
       uploads.receivePiece(row, 7, { sha, size: 10, offset, body: new Blob([new Uint8Array(bytes)]).stream() }, 100);
     expect(await put(0, 4)).toEqual({ received: 4 });
@@ -353,7 +352,7 @@ describe('Uploads', () => {
     const dir = join(tmpdir(), `vault-collab-uploads-${process.pid}`);
     const uploads = new Uploads(dir, repos, () => t);
     const body = new Blob([new Uint8Array(10)]).stream();
-    await uploads.receivePiece({ id: 1 } as RepoRow, 7, { sha, size: 10, offset: 0, body }, 100);
+    await uploads.receivePiece({ id: 1 } as WritableRepo, 7, { sha, size: 10, offset: 0, body }, 100);
     expect(uploads.uploaded(7, 1, 'a'.repeat(40))).toEqual({ sha: 'a'.repeat(40), size: 10 });
     expect(uploads.uploaded(8, 1, 'a'.repeat(40))).toBeUndefined();
     expect(uploads.uploaded(7, 2, 'a'.repeat(40))).toBeUndefined();

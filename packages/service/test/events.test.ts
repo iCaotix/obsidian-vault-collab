@@ -1,5 +1,6 @@
 import { EVENTS_PATH, type EventMessage } from '@vault-collab/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { grantWrite } from '../src/repos.ts';
 import { b64, until, useService } from './service.ts';
 
 const s = useService({
@@ -91,7 +92,7 @@ describe('events', () => {
   it('hold the writes of a live note, and send them together', async () => {
     const laptop = await listen(s.tokens.marcel!);
     await until(() => laptop.heard.length === 1);
-    const row = s.parts.repos.row(repoId)!;
+    const row = grantWrite(s.parts.repos.row(repoId)!);
     const marcel = (await s.ok<{ user: { id: number } }>('marcel', 'GET', '/me')).user.id;
     for (const text of ['- tent\n- stove\n', '- tent\n- stove\n- map\n']) {
       await s.parts.repos.stage(

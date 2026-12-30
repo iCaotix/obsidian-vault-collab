@@ -10,6 +10,7 @@ import {
 } from '@vault-collab/shared';
 import { describe, expect, it } from 'vitest';
 import { git } from '../src/git/exec.ts';
+import { grantWrite } from '../src/repos.ts';
 import { b64, type Service, useService } from './service.ts';
 
 // docs/design/working-copy.md.
@@ -306,7 +307,7 @@ describe('saves', () => {
 
     // The save at night, as main.ts runs it.
     expect(await s.parts.autosave.withUnsaved()).toContain(repoId);
-    const saved = await s.parts.repos.save(s.parts.repos.row(repoId)!, () => true, null);
+    const saved = await s.parts.repos.save(grantWrite(s.parts.repos.row(repoId)!), () => true, null);
     expect(saved.saved).toBe(2);
     expect((await git(['log', '-1', '--format=%an|%s', 'main'], { cwd: remote })).stdout.toString().trim()).toBe(
       'Marcel|Initial import',
@@ -490,7 +491,7 @@ describe('an automatic save', () => {
     s.parts.autosave.failed(idle.repoId, later);
     expect(await s.parts.autosave.due(new Date(later.getTime() + 60_000), null)).not.toContain(idle.repoId);
     expect(await s.parts.autosave.due(new Date(later.getTime() + 16 * 60_000), null)).toContain(idle.repoId);
-    await s.parts.repos.save(s.parts.repos.row(idle.repoId)!, () => true, null);
+    await s.parts.repos.save(grantWrite(s.parts.repos.row(idle.repoId)!), () => true, null);
     expect(await s.parts.autosave.due(new Date(later.getTime() + 20 * 60_000), null)).not.toContain(idle.repoId);
     // Never: not at night, and not after a time without changes.
     expect(await s.parts.autosave.due(new Date(2099, 0, 2, 3, 5), 3)).not.toContain(off.repoId);

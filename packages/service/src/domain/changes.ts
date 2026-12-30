@@ -6,18 +6,18 @@ import type { Content } from '../git/repo.ts';
 import { mib } from '../http/context.ts';
 import type { RepoManager } from '../repos.ts';
 import type { Uploads } from '../uploads.ts';
-import type { Mounts, ResolvedMount } from './mounts.ts';
+import type { Mounts, WritableMount } from './mounts.ts';
 
 // docs/design/working-copy.md, Syncing against it.
 
 /**
- * Applies the changes of a device to a mount with write access, and returns its
- * new head. If the service rejects one change, it rejects all of them. It
- * discards changes to paths on the ignore list of the repo.
+ * Applies the changes of a device to a mount, and returns its new head. If the
+ * service rejects one change, it rejects all of them. It discards changes to
+ * paths on the ignore list of the repo.
  */
 export async function applyChanges(
   { repos, mounts, uploads, config }: { repos: RepoManager; mounts: Mounts; uploads: Uploads; config: Config },
-  r: ResolvedMount,
+  r: WritableMount,
   ops: ChangeOp[],
   userId: number,
 ): Promise<{ head: string | null }> {

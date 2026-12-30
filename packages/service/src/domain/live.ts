@@ -4,7 +4,7 @@ import type { Db } from '../db.ts';
 import { HttpError, notFound } from '../errors.ts';
 import { mib } from '../http/context.ts';
 import type { LiveBackend, LiveGrant } from '../live.ts';
-import type { RepoManager } from '../repos.ts';
+import { grantWrite, type RepoManager } from '../repos.ts';
 import { liveDocument, liveGrantMounts } from '../store/live.ts';
 import { userById } from '../store/users.ts';
 import type { Mounts, ResolvedMount } from './mounts.ts';
@@ -80,7 +80,8 @@ export function liveBackend(
       }
       // The user who typed the most is the author of the save.
       await repos.stage(
-        row,
+        // The live server accepts edits only from connections with write access.
+        grantWrite(row),
         [base ? { op: 'update', path, sha: base, content } : { op: 'create', path, content }],
         typed,
         // A note that is new in the repo goes out immediately, because the other devices do not have the file.

@@ -10,7 +10,7 @@ import {
 import type { Db } from '../db.ts';
 import { badRequest, conflict, forbidden, HttpError, notFound } from '../errors.ts';
 import type { BareRepo, TreeChange } from '../git/repo.ts';
-import type { RepoManager } from '../repos.ts';
+import { grantWrite, type RepoManager, type WritableRepo } from '../repos.ts';
 import { mountWithUser, rootMountOf, shareMountNames } from '../store/mounts.ts';
 import { isRepoOwner } from '../store/owners.ts';
 import type { MountRow, RepoRow, ShareRow } from '../store/rows.ts';
@@ -29,6 +29,12 @@ export interface ResolvedMount {
   /** Share mounts only. */
   share: ShareRow | null;
 }
+
+/** Only `Mounts.writable` makes one. */
+export type WritableMount = ResolvedMount & { mode: 'rw'; repo: WritableRepo };
+
+/** The access of the user of a mount. An owner can change the full repo. */
+export const mountMode = (share: Pick<ShareRow, 'mode'> | null): ShareMode => share?.mode ?? 'rw';
 
 /** This is more than the vaults and shared folders of one household. */
 const MAX_SUBTREES = 50;
@@ -136,18 +142,25 @@ export class Mounts {
       const repo = this.repos.row(m.repo_id!);
       if (!repo || !isRepoOwner(this.db, repo.id, userId)) throw notFound();
       const excluded = new Set(this.shareMountNames(m.vault_id).map((n) => n.toLowerCase()));
-      return { repo, prefix: '', mode: 'rw', excluded, share: null };
+      return { repo, prefix: '', mode: mountMode(null), excluded, share: null };
     }
     const share = this.share(m.share_id!)!;
     // tree() finds if the folder of a broken share is there again.
     if (share.recipient_id !== userId || (share.state !== 'active' && share.state !== 'broken')) {
       throw new HttpError(410, 'mount_gone', `the state of the share is ${share.state}`);
     }
-    return { repo: this.repos.row(share.repo_id)!, prefix: share.path, mode: share.mode, excluded: new Set(), share };
+    return {
+      repo: this.repos.row(share.repo_id)!,
+      prefix: share.path,
+      mode: mountMode(share),
+      excluded: new Set(),
+      share,
+    };
   }
 
-  requireWritable(r: ResolvedMount): void {
+  writable(r: ResolvedMount): WritableMount {
     if (r.mode !== 'rw') throw forbidden('the share is read-only');
+    return { ...r, mode: r.mode, repo: grantWrite(r.repo) };
   }
 
   /** A share without its folder is paused. Through it, a user cannot save, revert or edit live. */

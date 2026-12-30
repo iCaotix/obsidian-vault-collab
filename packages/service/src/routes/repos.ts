@@ -5,6 +5,7 @@ import { checkHost, credential, origin } from '../domain/repo-credentials.ts';
 import { badRequest, conflict, notFound } from '../errors.ts';
 import { body, type Deps, type Env, optionalBody, param } from '../http/context.ts';
 import * as S from '../http/schemas.ts';
+import { grantWrite } from '../repos.ts';
 import { deleteRootMountsOf } from '../store/mounts.ts';
 import { addOwner, isRepoOwner, ownerCount, removeOwner } from '../store/owners.ts';
 import { deleteRepo, insertRepo, moveRepo, setRepoSettings } from '../store/repos.ts';
@@ -104,7 +105,7 @@ export function repoRoutes(deps: Deps) {
       b.ignore !== undefined ? 'ignore list' : null,
     ].filter(Boolean);
     if (b.lfs_types !== undefined) {
-      await repos.setLfsTypes(repos.row(row.id)!, b.lfs_types, c.get('user').id);
+      await repos.setLfsTypes(grantWrite(repos.row(row.id)!), b.lfs_types, c.get('user').id);
       changed.push(b.lfs_types === null ? 'Git LFS off' : `Git LFS types ${b.lfs_types.join(' ') || 'none'}`);
     }
     if (changed.length > 0) audit.record(c.get('user').username, 'repo.changed', url, changed.join(', '));
